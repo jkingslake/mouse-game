@@ -222,6 +222,12 @@ body {
   align-items: center;
   gap: clamp(10px, 2vmin, 16px);
 }
+.choosers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 12px;
+}
 .chooser {
   display: inline-flex;
   align-items: center;
@@ -420,14 +426,25 @@ body {
 
 <div id="title" class="title">
   <div class="title__main">
-    <h1 class="title__name"><span class="title__hero">Oliver</span><span class="title__rest">and the Ghosts</span></h1>
+    <h1 class="title__name"><span class="title__hero" id="hero-name">Oliver</span><span class="title__rest">and the Ghosts</span></h1>
     <button id="play" class="play" type="button" aria-label="Play">
       <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M38 25 L76 50 L38 75 Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/></svg>
     </button>
   </div>
   <div class="title__foot">
+    <div class="choosers">
+    <label class="chooser" id="name-chooser">
+      <span>Mouse's name</span>
+      <span class="chooser__pick">
+        <select id="mouse-name">
+          <option value="Oliver">Oliver</option>
+          <option value="Elliot">Elliot</option>
+        </select>
+        <svg class="chooser__chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6 10.5 1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+    </label>
     <label class="chooser" id="chooser">
-      <span>Oliver chases</span>
+      <span id="chases-label">Oliver chases</span>
       <span class="chooser__pick">
         <select id="kind">
           <option value="ghost">Ghosts</option>
@@ -440,8 +457,9 @@ body {
         <svg class="chooser__chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6 10.5 1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
     </label>
+    </div>
     <div class="title__notes">
-      <p>For grown-ups: turn the sound up, then tap or drag to steer Oliver. Shoo away five <span id="kind-word">ghosts</span> to earn a cheese party.</p>
+      <p>For grown-ups: turn the sound up, then tap or drag to steer <span class="mouse-name">Oliver</span>. Shoo away five <span id="kind-word">ghosts</span> to earn a cheese party.</p>
       <p data-repo-only>On iPad, tap Share and then Add to Home Screen for full-screen play.</p>
     </div>
   </div>
@@ -863,7 +881,7 @@ const inset = { top: 0, right: 0, bottom: 0, left: 0 };
 const world = { doorX: 0, doorTop: 0, doorBot: 0, doorW: 0, homeX: 0, homeY: 0, moonX: 0, moonY: 0, moonR: 0 };
 let skyStars = [], fireflies = [];
 
-const state = { kind: 'ghost', mode: 'title', time: 0, idle: 0, round: 0, caught: 0, filled: 0, spawnTimer: 0, lastSqueak: -1, hintWoo: 3 };
+const state = { name: 'Oliver', kind: 'ghost', mode: 'title', time: 0, idle: 0, round: 0, caught: 0, filled: 0, spawnTimer: 0, lastSqueak: -1, hintWoo: 3 };
 const mouse = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, face: 1, faceK: 1, phase: 0, run: 0, hopT: 1, blink: 0, blinkT: 2.5, munch: 0, lock: null, lockCheese: false, placed: false, inK: 1, hat: null, hatSilly: false };
 // the moon wakes up when Oliver visits; the front door opens when Oliver goes to it
 const moon = { awake: 0, timer: 0, variant: -1, armed: true, wobble: 0 };
@@ -2928,9 +2946,43 @@ const kindSelect = document.getElementById('kind');
 const chooserEl = document.getElementById('chooser');
 const restEl = document.querySelector('.title__rest');
 const kindWordEl = document.getElementById('kind-word');
-// taps on the chooser must not start the game
-for (const type of ['pointerdown', 'pointerup', 'click']) chooserEl.addEventListener(type, e => e.stopPropagation());
+const nameSelect = document.getElementById('mouse-name');
+const nameChooserEl = document.getElementById('name-chooser');
+const heroEl = document.getElementById('hero-name');
+const chasesEl = document.getElementById('chases-label');
+// taps on the choosers must not start the game
+for (const el of [chooserEl, nameChooserEl]) {
+  for (const type of ['pointerdown', 'pointerup', 'click']) el.addEventListener(type, e => e.stopPropagation());
+}
 kindSelect.addEventListener('change', () => setKind(kindSelect.value, true));
+nameSelect.addEventListener('change', () => setMouseName(nameSelect.value, true));
+
+/* ---------- the mouse's name: Oliver or Elliot (chosen on the start screen) ---------- */
+const NAMES = ['Oliver', 'Elliot'];
+function setMouseName(name, fromUser) {
+  state.name = NAMES.includes(name) ? name : 'Oliver';
+  nameSelect.value = state.name;
+  try { localStorage.setItem('pip-name', state.name); } catch (e) { /* remembering is optional */ }
+  refreshWords();
+  if (fromUser && state.mode === 'title') {
+    Sound.unlock(); Sound.squeak();
+    mouse.hopT = 0;
+    sparks(mouse.x, mouse.y - mouseS(), 8, C.star, 20);
+  }
+}
+// Everything on screen that mentions the mouse's name or who he chases.
+function refreshWords() {
+  const plural = KINDS[state.kind].plural;
+  heroEl.textContent = state.name;
+  restEl.textContent = 'and the ' + plural;
+  kindWordEl.textContent = plural.toLowerCase();
+  chasesEl.textContent = state.name + ' chases';
+  document.querySelectorAll('.mouse-name').forEach(el => { el.textContent = state.name; });
+  canvas.setAttribute('aria-label', state.name + ' the mouse in a moonlit meadow, with ' + KINDS[state.kind].scene);
+  document.title = state.name + ' and the Ghosts';
+  const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (appTitle) appTitle.setAttribute('content', state.name);
+}
 
 const KINDS = {
   ghost: { plural: 'Ghosts', scene: 'friendly ghosts floating in the sky' },
@@ -2943,10 +2995,7 @@ const KINDS = {
 function setKind(kind, fromUser) {
   state.kind = KINDS[kind] ? kind : 'ghost';
   kindSelect.value = state.kind;
-  const plural = KINDS[state.kind].plural;
-  restEl.textContent = 'and the ' + plural;
-  kindWordEl.textContent = plural.toLowerCase();
-  canvas.setAttribute('aria-label', 'Oliver the mouse in a moonlit meadow, with ' + KINDS[state.kind].scene);
+  refreshWords();
   try { localStorage.setItem('pip-kind', state.kind); } catch (e) { /* remembering is optional */ }
   if (state.mode === 'title') {
     for (const gh of ghosts) puff(gh.x, gh.y + gh.rU * U * 0.2, C.cream, gh.rU * U * 0.8);
@@ -3204,8 +3253,13 @@ window.addEventListener('load', () => {
 });
 
 resize();
-let savedKind = 'ghost';
-try { savedKind = localStorage.getItem('pip-kind') || 'ghost'; } catch (e) { /* first visit or storage blocked */ }
+let savedKind = 'ghost', savedName = 'Oliver';
+try {
+  savedKind = localStorage.getItem('pip-kind') || 'ghost';
+  savedName = localStorage.getItem('pip-name') || 'Oliver';
+} catch (e) { /* first visit or storage blocked */ }
+state.name = NAMES.includes(savedName) ? savedName : 'Oliver';
+nameSelect.value = state.name;
 setKind(savedKind, false);
 render();
 requestAnimationFrame(frame);

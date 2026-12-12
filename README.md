@@ -2,6 +2,11 @@
 
 A gentle tap-and-chase game for toddlers (made for a 2-year-old), built to play on an iPad.
 
+**Oliver or Elliot?** The "Mouse's name" dropdown on the start screen switches the mouse between Oliver
+and Elliot. The big title, the "chases" label and the grown-up note all follow, and the game remembers
+the choice. (When you add the game to the Home Screen, Safari suggests the chosen name for the icon, and
+you can type any name you like there.)
+
 **Ghosts, zombies, aliens, dinosaurs, diggers or spiders?** The start screen has a small "Oliver chases" dropdown:
 
 - **Ghosts** float in the sky and giggle away upward.
