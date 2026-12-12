@@ -42,12 +42,17 @@ After five stars there's a fireworks party and a big cheese for Oliver to munch.
 ## Made for little hands
 
 - **No way to lose.** There's no timer, score or game over.
-- **Big targets.** Tapping on or near a ghost sends Oliver straight to it. Ghosts drift away slowly but
-  are always much slower than Oliver.
-- **Levels.** A "Level" badge sits in the top-right corner, and a big "Level 2!" pops up with a jingle
-  each time a cheese party ends. The ghosts float a little faster every level.
-  The speed-up gets smaller each time and levels off at just over twice the starting pace, so the
-  ghosts never get too fast to catch.
+- **Big targets.** Tapping on or near a ghost sends Oliver straight to it. On the first levels the ghosts
+  drift away slowly and are much slower than Oliver.
+- **Levels, getting harder and harder.** A "Level" badge sits in the top-right corner, and a big
+  "Level 2!" pops up with a jingle each time a cheese party ends. Every level is about 18% faster than the
+  last (up to ten times the starting speed by level 15), and the characters notice Oliver sooner and dash
+  away harder. From level 5 they
+  also start doing a magic dodge: just as Oliver is about to touch one, it vanishes with a giggle and pops
+  up somewhere else, and Oliver stops chasing it, so you have to find it and tap again. The dodge
+  happens more and more often (about 1 in 3 at level 8, most of the time at level 11) until, from
+  level 12, they dodge every time and **can't be caught at all**. Levels 1 to 4 stay gentle, and going back
+  to the start screen resets to level 1.
 - **No reading needed.** Progress shows as five stars at the top of the screen.
 - **Gentle hints.** If nothing happens for a few seconds, a pulsing ring and a pointing hand show what to tap.
 - **Not scary.** The ghosts are pastel and rosy-cheeked, and they giggle as they leave.
