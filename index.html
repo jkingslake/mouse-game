@@ -570,7 +570,7 @@ function archPath(g, x, top, w, bottom) {
 }
 
 /* ---------- sound: everything is synthesized, nothing to download ---------- */
-const NOTE = { G5: 783.99, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, A6: 1760, C7: 2093 };
+const NOTE = { E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, A6: 1760, C7: 2093 };
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 // A quarter second of silence as a WAV file, built in code so there is nothing to download.
@@ -740,6 +740,10 @@ const Sound = {
   beeBoo() {
     [0, 0.1, 0.2, 0.3].forEach((d, i) => this.tone({ type: 'triangle', f0: i % 2 ? 700 + i * 40 : 950 + i * 40, dur: 0.09, vol: 0.13, delay: d }));
     this.tone({ type: 'sine', f0: 500, f1: 1800, dur: 0.6, vol: 0.06, delay: 0.35 });
+  },
+  // the playground "nya-nya-nya-nya!" when something dodges Oliver
+  nyaNya() {
+    [['G5', 0.05], ['E5', 0.19], ['A5', 0.33], ['G5', 0.47]].forEach(([n, d]) => this.tone({ type: 'triangle', f0: NOTE[n], dur: 0.12, vol: 0.12, delay: d, vib: { rate: 12, depth: 10 } }));
   },
   levelUp() {
     ['G5', 'C6', 'E6', 'G6', 'C7'].forEach((k, i) => this.tone({ type: 'triangle', f0: NOTE[k], dur: 0.3, vol: 0.13, delay: i * 0.07 }));
@@ -1259,7 +1263,7 @@ function hatShape(g, hat, s, t) {
 /* ---------- drawing: ghosts ---------- */
 function drawGhost(g, gh, t, look) {
   const r = gh.r || gh.rU * U;
-  const happy = gh.state === 'away';
+  const happy = gh.state === 'away' || gh.tease > 0;
   const bob = Math.sin(t * 2 + gh.bob) * r * 0.08;
   const shake = gh.state === 'scared' ? Math.sin(gh.t * 70) * r * 0.05 : 0;
   g.save();
@@ -1344,7 +1348,7 @@ function drawGhost(g, gh, t, look) {
 /* ---------- drawing: zombies (the sleepy, friendly kind) ---------- */
 function drawZombie(g, z, t, look) {
   const r = z.r || z.rU * U;
-  const happy = z.state === 'away';
+  const happy = z.state === 'away' || z.tease > 0;
   const scared = z.state === 'scared';
   const face = z.faceK === undefined ? 1 : z.faceK;
   const moving = happy ? 1 : clamp(Math.hypot(z.vx || 0, z.vy || 0) / (6 * U), 0, 1);
@@ -1475,7 +1479,7 @@ function drawZombie(g, z, t, look) {
 /* ---------- drawing: aliens in tiny flying saucers ---------- */
 function drawAlien(g, a, t, look) {
   const r = a.r || a.rU * U;
-  const happy = a.state === 'away', scared = a.state === 'scared';
+  const happy = a.state === 'away' || a.tease > 0, scared = a.state === 'scared';
   const bob = Math.sin(t * 3 + a.bob) * r * 0.1;
   const shake = scared ? Math.sin(a.t * 70) * r * 0.06 : 0;
   g.save();
@@ -1604,7 +1608,7 @@ function drawDino(g, z, t, look) {
     g.restore();
     return;
   }
-  const happy = z.state === 'away', scared = z.state === 'scared';
+  const happy = z.state === 'away' || z.tease > 0, scared = z.state === 'scared';
   const face = z.faceK === undefined ? 1 : z.faceK;
   const moving = happy ? 1 : clamp(Math.hypot(z.vx || 0, z.vy || 0) / (6 * U), 0, 1);
   const walk = z.walk || 0;
@@ -1718,7 +1722,7 @@ function drawDino(g, z, t, look) {
 /* ---------- drawing: little diggers ---------- */
 function drawDigger(g, z, t, look) {
   const r = z.r || z.rU * U;
-  const happy = z.state === 'away', scared = z.state === 'scared';
+  const happy = z.state === 'away' || z.tease > 0, scared = z.state === 'scared';
   const face = z.faceK === undefined ? 1 : z.faceK;
   const roll = z.walk || 0;
   const rumble = Math.abs(Math.sin(t * 38 + z.bob)) * r * 0.015 + (happy ? Math.abs(Math.sin(z.t * 18)) * r * 0.05 : 0);
@@ -1832,7 +1836,7 @@ function drawDigger(g, z, t, look) {
 /* ---------- drawing: fuzzy little spiders on silky threads ---------- */
 function drawSpider(g, sp, t, look) {
   const r = sp.r || sp.rU * U;
-  const happy = sp.state === 'away', scared = sp.state === 'scared';
+  const happy = sp.state === 'away' || sp.tease > 0, scared = sp.state === 'scared';
   const bob = Math.sin(t * 1.6 + sp.bob) * r * 0.12;
   const shake = scared ? Math.sin(sp.t * 70) * r * 0.05 : 0;
   const cx = sp.x + shake, cy = sp.y + bob;
@@ -2290,36 +2294,41 @@ function runTimers(dt) {
 /* ---------- ghosts ---------- */
 const catchable = gh => gh.state === 'float' || (gh.state === 'appear' && gh.scale > 0.5);
 
-// Everyone gets faster every level (level 1 is round 0): about 18% faster each time, compounding.
-// Level 2 is 1.2x, level 5 about 2x, level 8 about 3x, level 10 about 4.4x, level 12 about 6x.
+// Everyone gets faster every level (level 1 is round 0): 20% faster each time, compounding.
+// Level 2 is 1.2x, level 4 about 1.7x, level 6 about 2.5x, level 8 about 3.6x, level 10 about 5.2x.
 // They also notice Oliver sooner and dash away harder, and the magic dodge (below) makes it
-// harder still, until it is truly impossible from level 12. The speed stops rising at 10x (around level 15), only
-// because anything faster just looks like a blur.
+// harder still, until it is truly impossible from level 10. The speed stops rising at 10x
+// (around level 14), only because anything faster just looks like a blur.
 function ghostSpeedFactor(round) {
-  return Math.min(10, Math.pow(1.18, round));
+  return Math.min(10, Math.pow(1.2, round));
 }
-// The magic dodge: when Oliver is about to touch one, it may vanish with a giggle and pop up
-// somewhere else. Never on levels 1-4; then it builds up steadily: about 1 in 30 tries at level 5,
-// 1 in 3 at level 8, 3 in 5 at level 10, and every single time from level 12, when nobody can be
-// caught any more.
+// The magic dodge: when Oliver is about to touch one, it may zoom away and turn up somewhere else.
+// Never on levels 1-2; then it builds up steadily: about 1 try in 25 at level 3, 1 in 5 at level 5,
+// 3 in 10 at level 6, 6 in 10 at level 8, 8 in 10 at level 9, and every single time from level 10,
+// when nobody can be caught any more.
 function dodgeChance(speedK) {
-  return clamp((speedK - 1.8) / 4.3, 0, 1);
+  return clamp((speedK - 1.3) / 3.85, 0, 1);
 }
+// A dodge must not look like a catch (a catch has a puff, gold sparkles and a flying star). So the
+// character zooms off in a streak of its own colour, says "nya-nya!", and pulls a cheeky face.
 function blinkAway(gh) {
   const r = gh.rU * U;
   const b = ghostBounds(r, gh.kind);
-  puff(gh.x, gh.y + r * 0.2, C.cream, r * 0.7);
-  sparks(gh.x, gh.y, 6, gh.tint, 20);
+  const fromX = gh.x, fromY = gh.y;
   let x, y, tries = 0;
   do { x = rnd(b.x0, b.x1); y = rnd(b.y0, b.y1); tries++; } while (tries < 25 && Math.hypot(x - mouse.x, y - mouse.y) < 45 * U);
+  for (let i = 0; i <= 16; i++) {
+    const k = i / 16;
+    trail(fromX + (x - fromX) * k, fromY + (y - fromY) * k, gh.tint);
+  }
   gh.x = x; gh.y = y; gh.vx = 0; gh.vy = 0;
   if (gh.threadX !== undefined) gh.threadX = x;
-  // Oliver stops chasing it: the player has to spot where it popped up and tap again
+  gh.tease = 1.3;
+  // Oliver stops chasing it: the player has to spot where it went and tap again
   if (mouse.lock === gh) { mouse.lock = null; mouse.tx = mouse.x; mouse.ty = mouse.y; }
   ripple(x, y);
-  sparks(x, y, 6, gh.tint, 20);
-  Sound.pop();
-  Sound.giggle();
+  Sound.whoosh();
+  Sound.nyaNya();
 }
 const isZombie = gh => gh.kind === 'zombie';
 const isDino = gh => gh.kind === 'dino';
@@ -2426,6 +2435,7 @@ function updateGhost(gh, dt) {
   gh.blinkT -= dt;
   if (gh.blinkT <= 0) { gh.blink = 0.14; gh.blinkT = rnd(2, 5); }
   gh.blink = Math.max(0, gh.blink - dt);
+  if (gh.tease > 0) gh.tease -= dt;
   // a spider's thread trails a little behind it, so it swings when the spider scuttles sideways
   if (isSpider(gh)) gh.threadX += (gh.x - gh.threadX) * Math.min(1, 1.2 * dt);
 
