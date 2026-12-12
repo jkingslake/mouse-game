@@ -2,7 +2,7 @@
 
 A gentle tap-and-chase game for toddlers (made for a 2-year-old), built to play on an iPad.
 
-**Ghosts, zombies, aliens, dinosaurs or diggers?** The start screen has a small "Oliver chases" dropdown:
+**Ghosts, zombies, aliens, dinosaurs, diggers or spiders?** The start screen has a small "Oliver chases" dropdown:
 
 - **Ghosts** float in the sky and giggle away upward.
 - **Zombies** are sleepy and rosy-cheeked. They shuffle along the hills and run off the side of the screen chuckling.
@@ -14,6 +14,9 @@ A gentle tap-and-chase game for toddlers (made for a 2-year-old), built to play 
 - **Diggers** are little excavators in bright colours, with big eyes in the cab window, a scooping arm,
   rolling tracks, a blinking roof light and puffs of smoke. They pop up out of a pile of dirt with a
   "beep-beep!". When caught, they back away still facing Oliver, beeping like a real reversing digger.
+- **Spiders** are fuzzy, colourful and smiley, with two big eyes and two tiny ones. Each one drops down
+  from the top of the sky on a silky thread with a "boi-oing", then bobs up and down like a yo-yo. When
+  caught, it zips back up its thread with a giggle.
 
 **Surprises to find:**
 

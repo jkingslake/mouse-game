@@ -79,6 +79,11 @@
   --digger-blue: #4fa2ec;
   --tread: #3d3755;
   --glass-blue: #bfe8ff;
+  --spider-plum: #8a63c9;
+  --spider-blue: #4f7fe0;
+  --spider-orange: #f5913e;
+  --spider-teal: #2fb3a3;
+  --spider-pink: #ec74ae;
   --chip: rgba(20, 18, 50, 0.6);
   --chip-line: rgba(255, 247, 230, 0.22);
 
@@ -430,6 +435,7 @@ body {
           <option value="alien">Aliens</option>
           <option value="dino">Dinosaurs</option>
           <option value="digger">Diggers</option>
+          <option value="spider">Spiders</option>
         </select>
         <svg class="chooser__chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6 10.5 1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
@@ -474,7 +480,8 @@ for (const name of [
   'shirt-lilac', 'shirt-sky', 'shirt-orange', 'shirt-pink', 'shirt-teal', 'dust',
   'alien-lime', 'alien-pink', 'alien-sky', 'alien-orange', 'alien-violet', 'saucer', 'saucer-dark',
   'dino-teal', 'dino-orange', 'dino-purple', 'dino-blue', 'dino-pink', 'dino-belly', 'egg',
-  'digger-yellow', 'digger-orange', 'digger-red', 'digger-green', 'digger-blue', 'tread', 'glass-blue'
+  'digger-yellow', 'digger-orange', 'digger-red', 'digger-green', 'digger-blue', 'tread', 'glass-blue',
+  'spider-plum', 'spider-blue', 'spider-orange', 'spider-teal', 'spider-pink'
 ]) {
   C[name.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase())] = rootStyle.getPropertyValue('--' + name).trim();
 }
@@ -483,6 +490,7 @@ const SHIRTS = [C.shirtLilac, C.shirtSky, C.shirtOrange, C.shirtPink, C.shirtTea
 const ALIEN_SKINS = [C.alienLime, C.alienPink, C.alienSky, C.alienOrange, C.alienViolet];
 const DINO_SKINS = [C.dinoTeal, C.dinoOrange, C.dinoPurple, C.dinoBlue, C.dinoPink];
 const DIGGER_PAINT = [C.diggerYellow, C.diggerOrange, C.diggerRed, C.diggerGreen, C.diggerBlue];
+const SPIDER_FUZZ = [C.spiderPlum, C.spiderBlue, C.spiderOrange, C.spiderTeal, C.spiderPink];
 const GLASS = rootStyle.getPropertyValue('--glass').trim();
 const PARTY_COLORS = [C.cheese, C.blush, C.ghostMint, C.ghostSky, C.star, C.cream];
 
@@ -788,7 +796,17 @@ const Sound = {
     [0, 0.32, 0.64, 0.96].forEach(d => this.tone({ type: 'sine', f0: 1050, dur: 0.16, vol: 0.13, attack: 0.01, delay: d }));
     this.tone({ type: 'sawtooth', f0: 80, f1: 58, dur: 1.2, vol: 0.05, vib: { rate: 18, depth: 8 } });
   },
+  // spiders: a "boi-oing" as one drops down on its thread, and a "zzzip!" and a giggle as it climbs away
+  spiderDrop() {
+    this.tone({ type: 'sine', path: [[0, 950], [0.25, 320], [0.42, 400]], dur: 0.45, vol: 0.13, vib: { rate: 9, depth: 20 } });
+    [0.3, 0.36, 0.42].forEach(d => this.noise({ filter: 'bandpass', f0: 3200, q: 3, dur: 0.03, vol: 0.12, delay: d }));
+  },
+  zipUp() {
+    this.tone({ type: 'sine', f0: 300, f1: 1700, dur: 0.4, vol: 0.13 });
+    [0.42, 0.52, 0.62].forEach((d, i) => this.tone({ type: 'sine', f0: 1350 - i * 90, f1: 1150 - i * 90, dur: 0.08, vol: 0.1, delay: d, vib: { rate: 30, depth: 40 } }));
+  },
   arrive(kind) {
+    if (kind === 'spider') { this.spiderDrop(); return; }
     if (kind === 'digger') this.beepBeep();
     else if (kind === 'zombie') this.groan();
     else if (kind === 'alien') this.beamIn();
@@ -1793,8 +1811,96 @@ function drawDigger(g, z, t, look) {
   g.restore();
 }
 
+/* ---------- drawing: fuzzy little spiders on silky threads ---------- */
+function drawSpider(g, sp, t, look) {
+  const r = sp.r || sp.rU * U;
+  const happy = sp.state === 'away', scared = sp.state === 'scared';
+  const bob = Math.sin(t * 1.6 + sp.bob) * r * 0.12;
+  const shake = scared ? Math.sin(sp.t * 70) * r * 0.05 : 0;
+  const cx = sp.x + shake, cy = sp.y + bob;
+
+  // the silk thread, hanging from the top of the sky
+  g.save();
+  g.globalAlpha = sp.alpha;
+  g.strokeStyle = rgba(C.cream, 0.55);
+  g.lineWidth = Math.max(1, r * 0.035);
+  g.beginPath();
+  g.moveTo(sp.threadX === undefined ? cx : sp.threadX, -4);
+  g.lineTo(cx, cy - r * 0.5 * sp.scale);
+  g.stroke();
+
+  g.translate(cx, cy);
+  g.rotate(sp.rot);
+  g.scale(sp.scale, sp.scale);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const body = sp.tint, outline = rgba(C.ink, 0.3);
+
+  // eight wiggly legs: bend up at the knee, then down to a little foot
+  g.strokeStyle = body; g.lineWidth = r * 0.09;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const a = -0.55 + i * 0.38;
+      const wig = happy ? Math.sin(t * 22 + i * 1.7 + side) * r * 0.12 : Math.sin(t * 7 + i * 1.3 + side * 0.8) * r * 0.05;
+      const lift = scared ? -r * 0.25 : happy ? -r * 0.12 : 0;
+      const bx = side * Math.cos(a) * r * 0.48, by = Math.sin(a) * r * 0.44 + r * 0.12;
+      const kx = bx + side * r * 0.34, ky = by - r * 0.26 + i * r * 0.07 + wig + lift;
+      const fx = kx + side * r * 0.18, fy = ky + r * 0.42 + lift * 0.6;
+      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + side * r * 0.12, ky - r * 0.05, kx, ky); g.lineTo(fx, fy); g.stroke();
+      g.fillStyle = body; ellipse(g, fx, fy, r * 0.055, r * 0.055); g.fill();
+    }
+  }
+
+  // round fuzzy body with a tuft on top
+  g.fillStyle = body;
+  ellipse(g, 0, r * 0.08, r * 0.56, r * 0.54); g.fill();
+  g.strokeStyle = outline; g.lineWidth = r * 0.04; g.stroke();
+  g.strokeStyle = body; g.lineWidth = r * 0.06;
+  g.beginPath();
+  for (const [x, h] of [[-0.12, 0.14], [0, 0.2], [0.12, 0.14]]) { g.moveTo(x * r, -r * 0.44); g.lineTo(x * r * 1.6, -r * (0.44 + h)); }
+  g.stroke();
+  g.fillStyle = rgba(C.cream, 0.18);
+  ellipse(g, -r * 0.2, -r * 0.2, r * 0.16, r * 0.1, -0.6); g.fill();
+
+  // face: two big eyes, two tiny ones above, rosy cheeks
+  let lx = 0, ly = 0;
+  if (look) {
+    lx = clamp((look.x - sp.x) / (r * 5), -1, 1) * r * 0.045;
+    ly = clamp((look.y - sp.y) / (r * 5), -1, 1) * r * 0.04;
+  }
+  const mode = scared ? 'surprised' : happy ? 'giggle' : (sp.nervous > 0.45 ? 'oo' : 'smile');
+  g.fillStyle = C.ink;
+  for (const sx of [-1, 1]) { ellipse(g, sx * r * 0.1, -r * 0.27, r * 0.05, r * 0.05); g.fill(); }
+  g.fillStyle = C.blush; g.globalAlpha = sp.alpha * 0.65;
+  ellipse(g, -r * 0.34, r * 0.16, r * 0.09, r * 0.055); g.fill();
+  ellipse(g, r * 0.34, r * 0.16, r * 0.09, r * 0.055); g.fill();
+  g.globalAlpha = sp.alpha;
+  g.strokeStyle = C.ink; g.lineWidth = r * 0.055;
+  const ey = -r * 0.04;
+  if (mode === 'giggle') {
+    for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * r * 0.19, ey + r * 0.03, r * 0.1, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    g.fillStyle = C.ink; g.beginPath(); g.arc(0, r * 0.2, r * 0.13, 0, Math.PI); g.closePath(); g.fill();
+    g.fillStyle = C.blush; ellipse(g, 0, r * 0.28, r * 0.06, r * 0.035); g.fill();
+  } else {
+    const er = r * 0.14 * (mode === 'surprised' ? 1.25 : mode === 'oo' ? 1.1 : 1);
+    for (const sx of [-1, 1]) {
+      const x = sx * r * 0.19;
+      if (sp.blink > 0 && mode === 'smile') { g.beginPath(); g.moveTo(x - er, ey); g.lineTo(x + er, ey); g.stroke(); continue; }
+      g.fillStyle = C.ghost; ellipse(g, x, ey, er, er * 1.1); g.fill();
+      g.fillStyle = C.ink; ellipse(g, x + lx, ey + ly, er * 0.55, er * 0.6); g.fill();
+      g.fillStyle = C.ghost; ellipse(g, x + lx + er * 0.2, ey + ly - er * 0.25, er * 0.18, er * 0.18); g.fill();
+    }
+    g.fillStyle = C.ink;
+    if (mode === 'smile') { g.beginPath(); g.arc(0, r * 0.14, r * 0.12, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+    else if (mode === 'oo') { ellipse(g, 0, r * 0.24, r * 0.05, r * 0.06); g.fill(); }
+    else { ellipse(g, 0, r * 0.26, r * 0.08, r * 0.1); g.fill(); }
+  }
+  g.restore();
+}
+
 function drawEnemy(g, gh, t, look) {
-  if (gh.kind === 'digger') drawDigger(g, gh, t, look);
+  if (gh.kind === 'spider') drawSpider(g, gh, t, look);
+  else if (gh.kind === 'digger') drawDigger(g, gh, t, look);
   else if (gh.kind === 'zombie') drawZombie(g, gh, t, look);
   else if (gh.kind === 'alien') drawAlien(g, gh, t, look);
   else if (gh.kind === 'dino') drawDino(g, gh, t, look);
@@ -2176,6 +2282,7 @@ function ghostSpeedFactor(round) {
 const isZombie = gh => gh.kind === 'zombie';
 const isDino = gh => gh.kind === 'dino';
 const isDigger = gh => gh.kind === 'digger';
+const isSpider = gh => gh.kind === 'spider';
 // zombies, dinosaurs and diggers move along the hills; ghosts and aliens fly
 const onGround = gh => gh.kind === 'zombie' || gh.kind === 'dino' || gh.kind === 'digger';
 function eggShell(x, y) {
@@ -2216,7 +2323,8 @@ const TITLE_SPOTS = {
   zombie: [[0.7, 0], [0.9, 0]],
   alien: [[0.12, 0.3], [0.88, 0.62], [0.2, 0.55], [0.8, 0.4]],
   dino: [[0.68, 0], [0.9, 0]],
-  digger: [[0.68, 0], [0.9, 0]]
+  digger: [[0.68, 0], [0.9, 0]],
+  spider: [[0.14, 0.42], [0.86, 0.58]]
 };
 function anchorPos(gh) {
   const x = gh.anchor[0] * W;
@@ -2237,7 +2345,7 @@ function spawnGhost(opts) {
   do {
     x = rnd(b.x0, b.x1); y = rnd(b.y0, b.y1); tries++;
   } while (tries < 30 && (Math.hypot(x - mouse.x, y - mouse.y) < 34 * U || ghosts.some(o => Math.hypot(o.x - x, o.y - y) < (o.rU + rU) * U * 1.3)));
-  const palette = { zombie: SHIRTS, alien: ALIEN_SKINS, dino: DINO_SKINS, digger: DIGGER_PAINT }[kind] || GHOST_TINTS;
+  const palette = { zombie: SHIRTS, alien: ALIEN_SKINS, dino: DINO_SKINS, digger: DIGGER_PAINT, spider: SPIDER_FUZZ }[kind] || GHOST_TINTS;
   const used = ghosts.map(o => o.tint);
   const free = palette.filter(c => !used.includes(c));
   const face = opts.anchor ? (opts.anchor[0] > 0.5 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
@@ -2259,6 +2367,11 @@ function spawnGhost(opts) {
     gh.accent = pick(DINO_SKINS.filter(c => c !== gh.tint));
     gh.hatched = !!opts.instant;
   }
+  if (kind === 'spider') {
+    // a new spider drops down from the top of the sky on its thread
+    gh.threadX = gh.x;
+    if (!opts.instant) { gh.dropY = gh.y; gh.y = -r * 2; }
+  }
   ghosts.push(gh);
   if ((kind === 'zombie' || kind === 'digger') && !opts.instant) dirt(gh.x, gh.y + r * 1.3);
   if (kind === 'alien' && !opts.instant) { ripple(gh.x, gh.y); sparks(gh.x, gh.y, 5, gh.tint, 18); }
@@ -2271,8 +2384,17 @@ function updateGhost(gh, dt) {
   gh.blinkT -= dt;
   if (gh.blinkT <= 0) { gh.blink = 0.14; gh.blinkT = rnd(2, 5); }
   gh.blink = Math.max(0, gh.blink - dt);
+  // a spider's thread trails a little behind it, so it swings when the spider scuttles sideways
+  if (isSpider(gh)) gh.threadX += (gh.x - gh.threadX) * Math.min(1, 1.2 * dt);
 
   if (gh.state === 'appear' || gh.state === 'float') {
+    if (gh.state === 'appear' && isSpider(gh)) {
+      const k = Math.min(1, gh.t / 0.8);
+      gh.scale = 1; gh.alpha = 1;
+      gh.y = -r * 2 + (gh.dropY + r * 2) * easeOutBack(k);
+      if (k >= 1) { gh.state = 'float'; gh.t = 0; gh.y = gh.dropY; }
+      return;
+    }
     if (gh.state === 'appear') {
       if (isDino(gh) && !gh.hatched) {
         // the egg wobbles in place, then cracks open
@@ -2308,7 +2430,10 @@ function updateGhost(gh, dt) {
     if ((gh.y < b.y0 && Math.sin(gh.heading) < 0) || (gh.y > b.y1 && Math.sin(gh.heading) > 0)) gh.heading = -gh.heading;
     const sp = gh.speedU * U;
     // zombies shuffle mostly sideways along the hills; ghosts drift every which way
-    let dvx = Math.cos(gh.heading) * sp, dvy = Math.sin(gh.heading) * sp * (zombie ? 0.35 : 0.75);
+    // spiders mostly yo-yo up and down their threads
+    const spider = isSpider(gh);
+    let dvx = Math.cos(gh.heading) * sp * (spider ? 0.4 : 1);
+    let dvy = Math.sin(gh.heading) * sp * (zombie ? 0.35 : spider ? 1 : 0.75);
 
     // a gentle "eek!" drift away from Oliver — always much slower than Oliver
     let nerv = 0;
@@ -2361,6 +2486,13 @@ function updateGhost(gh, dt) {
       if (isDigger(gh)) { gh.face = gh.faceK = -side; gh.vx *= 0.8; Sound.reversing(); }
       else if (isDino(gh)) Sound.stompOff();
       else Sound.chuckle();
+    } else if (gh.t >= 0.4 && isSpider(gh)) {
+      // spiders zip back up their threads
+      gh.state = 'away'; gh.t = 0;
+      gh.vx = 0;
+      gh.vy = -rnd(70, 90) * U;
+      gh.scale = 1;
+      Sound.zipUp();
     } else if (gh.t >= 0.4 && isAlien(gh)) {
       // aliens zoom up and away home
       gh.state = 'away'; gh.t = 0;
@@ -2376,6 +2508,11 @@ function updateGhost(gh, dt) {
       gh.spin = side;
       Sound.giggle();
     }
+  } else if (gh.state === 'away' && isSpider(gh)) {
+    gh.vy -= 150 * U * dt;
+    gh.y += gh.vy * dt;
+    gh.rot = Math.sin(gh.t * 16) * 0.12;
+    if (gh.y < -r * 3 || gh.t > 3) gh.dead = true;
   } else if (gh.state === 'away' && isAlien(gh)) {
     gh.vy -= 140 * U * dt;
     gh.x += gh.vx * dt;
@@ -2770,7 +2907,8 @@ const KINDS = {
   zombie: { plural: 'Zombies', scene: 'friendly zombies wandering the hills' },
   alien: { plural: 'Aliens', scene: 'lots of friendly aliens zooming about in tiny flying saucers' },
   dino: { plural: 'Dinosaurs', scene: 'friendly baby dinosaurs stomping about the hills' },
-  digger: { plural: 'Diggers', scene: 'friendly little diggers rumbling about the hills' }
+  digger: { plural: 'Diggers', scene: 'friendly little diggers rumbling about the hills' },
+  spider: { plural: 'Spiders', scene: 'friendly little spiders dangling on silky threads' }
 };
 function setKind(kind, fromUser) {
   state.kind = KINDS[kind] ? kind : 'ghost';
